@@ -72,6 +72,9 @@ header p { margin: 0; color: var(--muted); max-width: 68ch; }
 .lang { float: right; font-size: 0.9rem; font-weight: 600; color: var(--accent); text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; background: var(--surface); }
 .copy a { color: inherit; }
 .adv.flows { gap: 12px; margin-top: 10px; }
+.fazit ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; max-width: 90ch; font-size: 0.92rem; color: var(--ink); }
+.fazit li::marker { color: var(--accent); font-weight: 700; }
+.fazit li strong { color: var(--ink); }
 .copy { color: var(--muted); font-size: 0.85rem; text-align: center; padding: 8px 0 4px; border-top: 1px solid var(--line); }
 .pots-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 0.86rem; color: var(--muted); }
 .pots-legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -550,6 +553,19 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
         <div class="stack" aria-hidden="true"><i id="s1" style="background:var(--pot1)"></i><i id="s2" style="background:var(--pot2)"></i><i id="s3" style="background:var(--pot3)"></i></div>
         <p class="hint" style="margin-top:10px">Pot 1 pays the withdrawals for the next 12 months. Pot 2 is the reserve for crisis years, about 60% government and 40% investment-grade corporate bonds. Pot 3 grows over the long term. The pots are rebalanced once a year.</p>
       </section>
+
+      <details class="panel notes fazit" open>
+        <summary>Conclusion: what the calculations show</summary>
+        <ol>
+          <li><strong>The size of the withdrawal matters most.</strong> The smaller the share you take from the portfolio each year, the safer the plan. A study with data from 38 countries considers about 2.3 to 3% of the starting capital a year safe.</li>
+          <li><strong>The pots do not make the money safer, but they make the plan easier to stick to.</strong> A mixed portfolio with the same equity share reaches a similar result. The advantage of the pots: in a crisis you do not have to sell equities at a loss.</li>
+          <li><strong>Flexible beats fixed.</strong> Withdrawing a little less in bad years makes the plan much safer, especially when markets stay weak for a long time.</li>
+          <li><strong>The first years are the critical phase.</strong> A crisis right at the start does more damage than the same crisis ten or twenty years later. A full Pot 2 and an adjustable withdrawal protect exactly this period.</li>
+          <li><strong>The assumptions matter more than any decimal place.</strong> Even one percentage point more or less return, higher costs, faster-rising spending or a few more years of life shift the result noticeably. The success rate is therefore not a promise; it shows how robust a plan is. Comparing two settings tells you more than a single number.</li>
+          <li><strong>Keep costs low and plan for tax.</strong> Broadly diversified, low-cost ETFs leave more of the return. Tax is due mainly in good years, hardly at all in crises.</li>
+          <li><strong>Adjust once a year.</strong> The plan is not decided at the start but anew each year: refill the pots, check the withdrawal, adjust if needed. The Three-Pot Logbook helps with this.</li>
+        </ol>
+      </details>
 
       <details class="panel notes">
         <summary>How is it calculated? And what does research say?</summary>
@@ -1423,7 +1439,15 @@ function pdfBuild() {
   const segsOf = el => { const s = []; el.childNodes.forEach(n => { if (n.nodeType === 3) s.push([n.textContent, false]); else if (n.nodeType === 1) s.push([n.textContent, n.tagName === "STRONG" || n.tagName === "B"]); }); return s; };
   const ensure = h => { if (y + h > P.H - 60) { P.add(); y = 62; } };
   const hgt = (segs, w, size) => P.wrap(segs.map(s => s[0]).join(" "), w, size).length * size * 1.4;
-  const nt = document.querySelector("details.notes");
+  const fz = document.querySelector("details.fazit ol");
+  if (fz) {
+    P.add(); y = 62; P.text(M, y, "Conclusion: what the calculations show", { size: 12, bold: true }); y += 18;
+    [...fz.children].forEach((li, i) => {
+      const segs = segsOf(li); ensure(hgt(segs, CW - 16, 9) + 6);
+      P.text(M, y, (i + 1) + ".", { size: 9, bold: true }); y = P.rich(M + 16, y, segs, CW - 16, { size: 9 }) + 8;
+    });
+  }
+  const nt = document.querySelector("details.notes:not(.fazit)");
   if (nt) {
     ensure(80); y += 22; P.text(M, y, "How is it calculated?", { size: 12, bold: true }); y += 18;
     nt.querySelectorAll("p").forEach(pe => {

@@ -228,6 +228,9 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
 .linkbtn { font: inherit; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 4px 2px; cursor: pointer; text-decoration: underline; }
 #lev-t { margin: 0 0 10px; }
 .adv.flows { gap: 12px; margin-top: 10px; }
+.fazit ol { margin: 10px 0 0; padding-left: 20px; display: grid; gap: 8px; max-width: 90ch; font-size: 0.92rem; color: var(--ink); }
+.fazit li::marker { color: var(--accent); font-weight: 700; }
+.fazit li strong { color: var(--ink); }
 .copy { color: var(--muted); font-size: 0.85rem; text-align: center; padding: 8px 0 4px; border-top: 1px solid var(--line); }
 .pdfrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
 .pdfrow:has(.pdfbtn[hidden]) { display: none; }
@@ -550,6 +553,19 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
         <div class="stack" aria-hidden="true"><i id="s1" style="background:var(--pot1)"></i><i id="s2" style="background:var(--pot2)"></i><i id="s3" style="background:var(--pot3)"></i></div>
         <p class="hint" style="margin-top:10px">Topf 1 zahlt die Raten der nächsten 12 Monate. Topf 2 ist der Vorrat für Krisenjahre, etwa 60 % Staats- und 40 % Unternehmensanleihen guter Bonität. Topf 3 wächst langfristig. Einmal im Jahr wird umgeschichtet; dabei hilft das Drei-Töpfe-Logbuch.</p>
       </section>
+
+      <details class="panel notes fazit" open>
+        <summary>Fazit: Was die Rechnungen zeigen</summary>
+        <ol>
+          <li><strong>Die Höhe der Entnahme entscheidet am meisten.</strong> Je kleiner der Anteil, den du jedes Jahr aus dem Depot nimmst, desto sicherer der Plan. Eine Studie mit Daten aus 38 Ländern hält etwa 2,3 bis 3 % des Startkapitals im Jahr für sicher.</li>
+          <li><strong>Die Töpfe machen das Geld nicht sicherer, aber den Plan leichter durchzuhalten.</strong> Ein gemischtes Depot mit gleichem Aktienanteil kommt auf ein ähnliches Ergebnis. Der Vorteil der Töpfe: In einer Krise musst du keine Aktien im Minus verkaufen.</li>
+          <li><strong>Flexibel schlägt fest.</strong> Wer in schlechten Jahren etwas weniger entnimmt, macht den Plan deutlich sicherer, gerade wenn die Börse lange schwach bleibt.</li>
+          <li><strong>Die ersten Jahre sind die kritische Phase.</strong> Eine Krise gleich zu Beginn schadet mehr als dieselbe Krise zehn oder zwanzig Jahre später. Ein gefüllter Topf 2 und eine anpassbare Rate schützen genau diese Zeit.</li>
+          <li><strong>Die Annahmen zählen mehr als jede Nachkommastelle.</strong> Schon ein Prozentpunkt mehr oder weniger Rendite, höhere Kosten, schneller steigende Ausgaben oder ein paar Lebensjahre mehr verschieben das Ergebnis spürbar. Die Erfolgsquote ist deshalb kein Versprechen, sondern zeigt, wie robust ein Plan ist. Der Vergleich zweier Einstellungen sagt mehr als eine einzelne Zahl.</li>
+          <li><strong>Kosten klein halten, Steuer einplanen.</strong> Breit gestreute, günstige ETFs lassen mehr Rendite übrig. Steuer fällt vor allem in guten Jahren an, in Krisen kaum.</li>
+          <li><strong>Einmal im Jahr nachsteuern.</strong> Der Plan wird nicht beim Start entschieden, sondern jedes Jahr neu: Töpfe auffüllen, Rate prüfen, bei Bedarf anpassen. Dabei hilft das Drei-Töpfe-Logbuch.</li>
+        </ol>
+      </details>
 
       <details class="panel notes">
         <summary>Wie wird gerechnet? Und was sagt die Forschung?</summary>
@@ -1423,7 +1439,15 @@ function pdfBuild() {
   const segsOf = el => { const s = []; el.childNodes.forEach(n => { if (n.nodeType === 3) s.push([n.textContent, false]); else if (n.nodeType === 1) s.push([n.textContent, n.tagName === "STRONG" || n.tagName === "B"]); }); return s; };
   const ensure = h => { if (y + h > P.H - 60) { P.add(); y = 62; } };
   const hgt = (segs, w, size) => P.wrap(segs.map(s => s[0]).join(" "), w, size).length * size * 1.4;
-  const nt = document.querySelector("details.notes");
+  const fz = document.querySelector("details.fazit ol");
+  if (fz) {
+    P.add(); y = 62; P.text(M, y, "Fazit: Was die Rechnungen zeigen", { size: 12, bold: true }); y += 18;
+    [...fz.children].forEach((li, i) => {
+      const segs = segsOf(li); ensure(hgt(segs, CW - 16, 9) + 6);
+      P.text(M, y, (i + 1) + ".", { size: 9, bold: true }); y = P.rich(M + 16, y, segs, CW - 16, { size: 9 }) + 8;
+    });
+  }
+  const nt = document.querySelector("details.notes:not(.fazit)");
   if (nt) {
     ensure(80); y += 22; P.text(M, y, "Wie wird gerechnet?", { size: 12, bold: true }); y += 18;
     nt.querySelectorAll("p").forEach(pe => {
