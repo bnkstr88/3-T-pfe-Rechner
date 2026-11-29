@@ -380,9 +380,18 @@ a.pdfbtn { text-decoration: none; display: inline-flex; align-items: center; }
               <input type="range" id="pAge" min="55" max="75" step="1" value="67">
             </div>
             <div class="ctl">
-              <div class="ctl-head"><label for="pAmt">Net pension per month</label><output id="pAmt-o" for="pAmt"></output></div>
-              <input type="range" id="pAmt" min="0" max="4000" step="50" value="1500">
-              <p class="hint">In today's purchasing power: the amount without pension increases from your pension statement, minus tax and health and long-term care insurance. With statutory health insurance, usually 70 to 85% remains; with high other income such as a company pension or rent, much less, down to about 50%. With private health insurance: pension plus the pension insurer's subsidy, minus tax and the private premium. Rises with inflation.</p>
+              <div class="ctl-head"><label for="pBr">Pension per pension statement</label><output id="pBr-o" for="pBr"></output></div>
+              <input type="range" id="pBr" min="0" max="6000" step="50" value="2000">
+              <p class="hint">Gross per month: the value for your future standard old-age pension, without pension increases. It is in today's money; the calculator then lets the pension rise with inflation. Do not use the value projected with 2% increases, or the growth counts twice.</p>
+            </div>
+            <div class="ctl">
+              <label id="pded-l">Deduction for tax and health insurance</label>
+              <div class="seg" role="group" aria-labelledby="pded-l">
+                <button type="button" data-pded="20">20%</button>
+                <button type="button" data-pded="30">30%</button>
+                <button type="button" data-pded="40">40%</button>
+              </div>
+              <p class="hint"><b id="pnet-h"></b> 20% fits statutory health insurance without other income, 40% private health insurance with a high premium or high other income such as a company pension or rent. 30% is a cautious middle value.</p>
             </div>
           </div>
         </div>
@@ -896,7 +905,7 @@ const WM_TXT = {
   fix: "The withdrawal rises with inflation every year, however markets perform. Easy to plan, but the money runs out sooner in bad futures.",
   dyn: "When markets do badly you withdraw a little less, when they do well a little more. This makes the plan considerably safer.",
 };
-const DEFAULTS = { cap: 700000, net: 1200, age0: 50, age1: 90, y1: 1, y2: 5, re: 5, rb: 2.75, rc: 1, vol: 16, inf: 2, ter: 0.3, idx: true, skip: false, guard: false, drop: 25, dcut: 10, dup: 10, dfloor: 75, dcap: 150, dnocap: true, "in-on": false, "in-age": 60, "in-amt": 100000, "out-on": false, "out-age": 65, "out-amt": 30000, "pens-on": false, pAge: 67, pAmt: 1500 };
+const DEFAULTS = { cap: 700000, net: 1200, age0: 50, age1: 90, y1: 1, y2: 5, re: 5, rb: 2.75, rc: 1, vol: 16, inf: 2, ter: 0.3, idx: true, skip: false, guard: false, drop: 25, dcut: 10, dup: 10, dfloor: 75, dcap: 150, dnocap: true, "in-on": false, "in-age": 60, "in-amt": 100000, "out-on": false, "out-age": 65, "out-amt": 30000, "pens-on": false, pAge: 67, pBr: 2000 };
 const $ = id => document.getElementById(id);
 const nf0 = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1, minimumFractionDigits: 0 });
@@ -919,7 +928,7 @@ const ranges = Object.keys(fmts);
 const NUMCFG = {
   cap: { pre: "€", u: "", d: 0, soft: 2e7 }, net: { pre: "€", u: "", d: 0, soft: 5e4 }, age0: { u: "years", d: 0 }, age1: { pre: "age", u: "", d: 0 },
   dfloor: { u: "%", d: 0, x: 1 }, "in-age": { u: "", d: 0 }, "in-amt": { pre: "€", u: "", d: 0, soft: 2e7 }, "out-age": { u: "", d: 0 }, "out-amt": { pre: "€", u: "", d: 0, soft: 2e7 },
-  pAge: { pre: "age", u: "", d: 0 }, pAmt: { pre: "€", u: "", d: 0, soft: 2e4 },
+  pAge: { pre: "age", u: "", d: 0 }, pBr: { pre: "€", u: "", d: 0, soft: 2e4 },
   re: { u: "%", d: 2 }, rb: { u: "%", d: 2 }, rc: { u: "%", d: 2 }, ter: { u: "%", d: 2 }, vol: { u: "%", d: 1 }, inf: { u: "%", d: 2 },
   y1: { u: "years", one: "year", d: 0 }, y2: { u: "years", one: "year", d: 0 }, drop: { pre: "at most", u: "%", d: 0 }, dcut: { pre: "−", u: "%", d: 0 }, dup: { pre: "+", u: "%", d: 0 }, dcap: { u: "%", d: 0, x: 1 },
 };
@@ -978,7 +987,7 @@ function readParams(over) {
     floor: wmode === "dyn" ? v("dfloor") / 100 : 1 - v("drop") / 100,
     indexed: $("idx").checked, xg: $("idx").checked ? xg / 100 : 0, skipLoss: wmode === "fix" && $("skip").checked,
     model, stress,
-    pOn: $("pens-on").checked, pAge: v("pAge"), pAmt: v("pAmt"),
+    pOn: $("pens-on").checked, pAge: v("pAge"), pBr: v("pBr"), pDed: pded, pAmt: v("pBr") * (1 - pded / 100),
     flows: [["in", "in"], ["out", "out"]].filter(([k]) => $(k + "-on").checked)
       .map(([k, type]) => ({ type, age: v(k + "-age"), y: v(k + "-age") - age0, amt: v(k + "-amt") }))
       .filter(f => f.y >= 0 && f.y < Math.max(v("age1"), age0 + 1) - age0),
@@ -1028,12 +1037,15 @@ const STRESS_H = {
   infl: "Ten years of high inflation of up to 13%. The withdrawal rises sharply with it, while equities and bonds barely grow in real terms.",
 };
 function setStress(s) { stress = s; pressed("[data-stress]", "stress", s); $("stress-h").textContent = STRESS_H[s] || ""; }
-const gvx = id => (typeof gv === "function" ? gv(id) : +$(id).value);
+const gvx = id => (id === "pAmt" ? pNetNow() : typeof gv === "function" ? gv(id) : +$(id).value);
+let pded = 30;
+const pNetNow = () => gv("pBr") * (1 - pded / 100);
+function setPded(v) { pded = v; pressed("[data-pded]", "pded", v); }
 function syncPens() {
   const on = $("pens-on").checked;
   $("pens-c").hidden = !on;
   const po = null; if (po) po.textContent = "age " + $("pAge").value;
-  const pa = $("pAmt-o"); if (pa) pa.textContent = eur(gvx("pAmt"));
+  $("pnet-h").textContent = `Net about ${eur10(pNetNow())} a month.`;
   $("net-l").textContent = on ? "Monthly to live on" : "Monthly withdrawal";
   $("net-h").textContent = on ? `Pension and portfolio together, after tax. Until ${gv("pAge")} the portfolio pays everything, ${gvx("pAmt") >= gvx("net") ? "then the pension alone is enough." : `then only ${eur(gvx("net") - gvx("pAmt"))} a month.`}` : "What arrives in your current account after tax.";
 }
@@ -1456,7 +1468,7 @@ function pdfInputs() {
       : "fixed" + (p.indexed ? ", rises with inflation every year" : ", stays the same in the account") + (p.skipLoss ? ", not raised after loss years" : "") + (p.guard ? ", Guyton-Klinger guardrails" : "")],
     ["Spending rises", p.xg > 0 ? `${nf1.format(p.xg * 100)}% a year faster than inflation` : "with inflation"],
     rules && ["Assessment", `success only if the withdrawal never falls below ${eur10(p.net * p.floor)} in real terms`]]);
-  sec("State pension", PS ? [["Pension from", `age ${p.pAge}`], ["Net pension per month", `${eur(p.pAmt)} in today's purchasing power, rises with inflation`], ["Portfolio then pays", `${eur(Math.max(0, p.net - p.pAmt))} a month`]] : [["", "not included"]]);
+  sec("State pension", PS ? [["Pension from", `age ${p.pAge}`], ["Per pension statement", `${eur(p.pBr)} gross, without pension increases`], ["Deduction", `flat ${p.pDed}% for tax and health insurance`], ["Net pension per month", `about ${eur(p.pAmt)} in today's purchasing power, rises with inflation`], ["Portfolio then pays", `${eur(Math.max(0, p.net - p.pAmt))} a month`]] : [["", "not included"]]);
   sec("One-off payments", p.flows.length ? p.flows.map(f => [f.type === "in" ? "Deposit" : "Withdrawal", `${eur(f.amt)} at ${f.age}, in today's purchasing power` + (f.type === "in" ? ", goes into Pot 3" : ", tax on the sale included")]) : [["", "none"]]);
   const s0 = r.start;
   sec("Pots", [["Pot 1 · money market ETF", `${fmts.y1(p.y1)} of withdrawals, ${eurR(s0.t1)} at the start`], ["Pot 2 · bonds", p.y2 ? `${fmts.y2(p.y2)} reserve, ${eurR(s0.t2)} at the start, about 60% government and 40% corporate bonds` : "not used"], ["Pot 3 · global equity ETF", `the rest, ${eurR(s0.t3)} at the start`],
@@ -1620,7 +1632,8 @@ ranges.forEach(id => $(id).addEventListener("input", () => {
   schedule();
 }));
 ["idx", "skip", "guard", "dnocap", "in-on", "out-on", "pens-on"].forEach(id => $(id).addEventListener("change", schedule));
-["pAge", "pAmt"].forEach(id => $(id).addEventListener("input", schedule));
+["pAge", "pBr"].forEach(id => $(id).addEventListener("input", schedule));
+document.querySelectorAll("[data-pded]").forEach(b => b.addEventListener("click", () => { setPded(+b.dataset.pded); schedule(); }));
 document.querySelectorAll("[data-xg]").forEach(b => b.addEventListener("click", () => { setXg(+b.dataset.xg); schedule(); }));
 $("idx").addEventListener("change", () => setXg(xg)); $("net").addEventListener("input", () => setXg(xg));
 ["in-age", "in-amt", "out-age", "out-amt"].forEach(id => $(id).addEventListener("input", schedule));
@@ -1637,10 +1650,11 @@ $("m-nom").addEventListener("click", () => { mode = "nom"; $("m-nom").setAttribu
 $("reset").addEventListener("click", () => {
   Object.keys(NUMV).forEach(k => delete NUMV[k]); Object.entries(ORIGMAX).forEach(([k, m]) => { $(k).max = m; });
   Object.entries(DEFAULTS).forEach(([k, v]) => { const el = $(k); if (el.type === "checkbox") el.checked = v; else el.value = v; });
-  setScen("v"); setModel("r"); setWmode("fix"); setStress("none"); setXg(0); schedule();
+  setScen("v"); setModel("r"); setWmode("fix"); setStress("none"); setXg(0); setPded(30); schedule();
 });
 let rz = 0; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => last && render(), 150); });
 
+setPded(30);
 setScen("v"); setModel("r"); setWmode("fix"); setStress("none"); setXg(0);
 
 /* ---------- App: Eingaben auf dem Gerät speichern ---------- */
@@ -1649,7 +1663,7 @@ function appSave() {
   try {
     const vals = {};
     document.querySelectorAll("input[id]").forEach(el => { if (!/-n$/.test(el.id)) vals[el.id] = el.type === "checkbox" ? el.checked : el.value; });
-    localStorage.setItem(APPKEY, JSON.stringify({ vals, numv: Object.assign({}, NUMV), scen, model, mode, wmode, stress, xg }));
+    localStorage.setItem(APPKEY, JSON.stringify({ vals, numv: Object.assign({}, NUMV), scen, model, mode, wmode, stress, xg, pded }));
   } catch (e) {}
 }
 function appRestore() {
@@ -1661,6 +1675,7 @@ function appRestore() {
   if (s.wmode === "fix" || s.wmode === "dyn") setWmode(s.wmode);
   if (s.stress && (s.stress === "none" || STRESS[s.stress])) setStress(s.stress);
   if ([0, 0.5, 1].includes(s.xg)) setXg(s.xg); else setXg(0);
+  if ([20, 30, 40].includes(s.pded)) setPded(s.pded);
   if (s.mode === "real" || s.mode === "nom") { mode = s.mode; $("m-real").setAttribute("aria-pressed", String(mode === "real")); $("m-nom").setAttribute("aria-pressed", String(mode === "nom")); }
   matchScen();
 }

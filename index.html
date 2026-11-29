@@ -380,9 +380,18 @@ a.pdfbtn { text-decoration: none; display: inline-flex; align-items: center; }
               <input type="range" id="pAge" min="55" max="75" step="1" value="67">
             </div>
             <div class="ctl">
-              <div class="ctl-head"><label for="pAmt">Rente netto im Monat</label><output id="pAmt-o" for="pAmt"></output></div>
-              <input type="range" id="pAmt" min="0" max="4000" step="50" value="1500">
-              <p class="hint">In heutiger Kaufkraft: der Betrag ohne Rentenanpassungen aus der Renteninformation, abzüglich Steuer und Kranken- und Pflegeversicherung. Gesetzlich versichert bleiben meist 70 bis 85 %, mit hohen weiteren Einkünften wie Betriebsrente oder Miete deutlich weniger, bis etwa 50 %. Bei PKV: Rente plus Zuschuss der Rentenversicherung, minus Steuer und PKV-Beitrag. Steigt mit der Inflation.</p>
+              <div class="ctl-head"><label for="pBr">Rente laut Renteninformation</label><output id="pBr-o" for="pBr"></output></div>
+              <input type="range" id="pBr" min="0" max="6000" step="50" value="2000">
+              <p class="hint">Brutto im Monat: der Wert „Höhe Ihrer künftigen Regelaltersrente“, ohne Rentenanpassungen. Er ist in heutigem Geld gerechnet; der Rechner lässt die Rente dann mit der Inflation steigen. Nicht den mit 2 % hochgerechneten Wert nehmen, sonst zählt die Steigerung doppelt.</p>
+            </div>
+            <div class="ctl">
+              <label id="pded-l">Abzug für Steuer und Krankenversicherung</label>
+              <div class="seg" role="group" aria-labelledby="pded-l">
+                <button type="button" data-pded="20">20 %</button>
+                <button type="button" data-pded="30">30 %</button>
+                <button type="button" data-pded="40">40 %</button>
+              </div>
+              <p class="hint"><b id="pnet-h"></b> 20 % passt eher bei gesetzlicher Krankenversicherung ohne weitere Einkünfte, 40 % bei PKV mit hohem Beitrag oder hohen weiteren Einkünften wie Betriebsrente oder Miete. 30 % ist ein vorsichtiger Mittelwert.</p>
             </div>
           </div>
         </div>
@@ -896,7 +905,7 @@ const WM_TXT = {
   fix: "Die Rate steigt jedes Jahr mit der Inflation, egal wie die Börse läuft. Gut planbar, aber das Geld geht in schlechten Zukünften eher aus.",
   dyn: "Läuft die Börse schlecht, entnimmst du etwas weniger, läuft sie gut, etwas mehr. Das macht den Plan deutlich sicherer.",
 };
-const DEFAULTS = { cap: 700000, net: 1200, age0: 50, age1: 90, y1: 1, y2: 5, re: 5, rb: 2.75, rc: 1, vol: 16, inf: 2, ter: 0.3, idx: true, skip: false, guard: false, drop: 25, dcut: 10, dup: 10, dfloor: 75, dcap: 150, dnocap: true, "in-on": false, "in-age": 60, "in-amt": 100000, "out-on": false, "out-age": 65, "out-amt": 30000, "pens-on": false, pAge: 67, pAmt: 1500 };
+const DEFAULTS = { cap: 700000, net: 1200, age0: 50, age1: 90, y1: 1, y2: 5, re: 5, rb: 2.75, rc: 1, vol: 16, inf: 2, ter: 0.3, idx: true, skip: false, guard: false, drop: 25, dcut: 10, dup: 10, dfloor: 75, dcap: 150, dnocap: true, "in-on": false, "in-age": 60, "in-amt": 100000, "out-on": false, "out-age": 65, "out-amt": 30000, "pens-on": false, pAge: 67, pBr: 2000 };
 const $ = id => document.getElementById(id);
 const nf0 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat("de-DE", { maximumFractionDigits: 1, minimumFractionDigits: 0 });
@@ -919,7 +928,7 @@ const ranges = Object.keys(fmts);
 const NUMCFG = {
   cap: { u: "€", d: 0, soft: 2e7 }, net: { u: "€", d: 0, soft: 5e4 }, age0: { u: "Jahre", d: 0 }, age1: { u: "Jahre", d: 0 },
   dfloor: { u: "%", d: 0, x: 1 }, "in-age": { u: "Jahren", d: 0 }, "in-amt": { u: "€", d: 0, soft: 2e7 }, "out-age": { u: "Jahren", d: 0 }, "out-amt": { u: "€", d: 0, soft: 2e7 },
-  pAge: { u: "Jahren", d: 0 }, pAmt: { u: "€", d: 0, soft: 2e4 },
+  pAge: { u: "Jahren", d: 0 }, pBr: { u: "€", d: 0, soft: 2e4 },
   re: { u: "%", d: 2 }, rb: { u: "%", d: 2 }, rc: { u: "%", d: 2 }, ter: { u: "%", d: 2 }, vol: { u: "%", d: 1 }, inf: { u: "%", d: 2 },
   y1: { u: "Jahre", one: "Jahr", d: 0 }, y2: { u: "Jahre", one: "Jahr", d: 0 }, drop: { pre: "höchstens", u: "%", d: 0 }, dcut: { pre: "−", u: "%", d: 0 }, dup: { pre: "+", u: "%", d: 0 }, dcap: { u: "%", d: 0, x: 1 },
 };
@@ -978,7 +987,7 @@ function readParams(over) {
     floor: wmode === "dyn" ? v("dfloor") / 100 : 1 - v("drop") / 100,
     indexed: $("idx").checked, xg: $("idx").checked ? xg / 100 : 0, skipLoss: wmode === "fix" && $("skip").checked,
     model, stress,
-    pOn: $("pens-on").checked, pAge: v("pAge"), pAmt: v("pAmt"),
+    pOn: $("pens-on").checked, pAge: v("pAge"), pBr: v("pBr"), pDed: pded, pAmt: v("pBr") * (1 - pded / 100),
     flows: [["in", "in"], ["out", "out"]].filter(([k]) => $(k + "-on").checked)
       .map(([k, type]) => ({ type, age: v(k + "-age"), y: v(k + "-age") - age0, amt: v(k + "-amt") }))
       .filter(f => f.y >= 0 && f.y < Math.max(v("age1"), age0 + 1) - age0),
@@ -1028,12 +1037,15 @@ const STRESS_H = {
   infl: "Zehn Jahre mit hoher Inflation bis 13 %. Die Rate steigt kräftig mit, während Aktien und Anleihen kaum real zulegen.",
 };
 function setStress(s) { stress = s; pressed("[data-stress]", "stress", s); $("stress-h").textContent = STRESS_H[s] || ""; }
-const gvx = id => (typeof gv === "function" ? gv(id) : +$(id).value);
+const gvx = id => (id === "pAmt" ? pNetNow() : typeof gv === "function" ? gv(id) : +$(id).value);
+let pded = 30;
+const pNetNow = () => gv("pBr") * (1 - pded / 100);
+function setPded(v) { pded = v; pressed("[data-pded]", "pded", v); }
 function syncPens() {
   const on = $("pens-on").checked;
   $("pens-c").hidden = !on;
   const po = null; if (po) po.textContent = $("pAge").value + " Jahren";
-  const pa = $("pAmt-o"); if (pa) pa.textContent = eur(gvx("pAmt"));
+  $("pnet-h").textContent = `Netto etwa ${eur10(pNetNow())} im Monat.`;
   $("net-l").textContent = on ? "Monatlich zum Leben" : "Entnahme pro Monat";
   $("net-h").textContent = on ? `Rente und Depot zusammen, nach Steuern. Bis ${gv("pAge")} zahlt das Depot alles, ${gvx("pAmt") >= gvx("net") ? "danach reicht die Rente allein." : `danach nur noch ${eur(gvx("net") - gvx("pAmt"))} im Monat.`}` : "Was nach Steuern auf deinem Girokonto ankommt.";
 }
@@ -1456,7 +1468,7 @@ function pdfInputs() {
       : "fest" + (p.indexed ? ", steigt jedes Jahr mit der Inflation" : ", bleibt auf dem Konto gleich") + (p.skipLoss ? ", nach Verlustjahren nicht erhöht" : "") + (p.guard ? ", Leitplanken nach Guyton und Klinger" : "")],
     ["Ausgaben steigen", p.xg > 0 ? `${nf1.format(p.xg * 100)} % pro Jahr schneller als die Inflation` : "wie die Inflation"],
     rules && ["Bewertung", `Erfolg nur, wenn die Rate real nie unter ${eur10(p.net * p.floor)} fällt`]]);
-  sec("Gesetzliche Rente", PS ? [["Rente ab", `${p.pAge} Jahren`], ["Rente netto im Monat", `${eur(p.pAmt)} in heutiger Kaufkraft, steigt mit der Inflation`], ["Depot zahlt danach", `${eur(Math.max(0, p.net - p.pAmt))} im Monat`]] : [["", "nicht eingerechnet"]]);
+  sec("Gesetzliche Rente", PS ? [["Rente ab", `${p.pAge} Jahren`], ["Laut Renteninformation", `${eur(p.pBr)} brutto, ohne Rentenanpassungen`], ["Abzug", `pauschal ${p.pDed} % für Steuer und Krankenversicherung`], ["Rente netto im Monat", `etwa ${eur(p.pAmt)} in heutiger Kaufkraft, steigt mit der Inflation`], ["Depot zahlt danach", `${eur(Math.max(0, p.net - p.pAmt))} im Monat`]] : [["", "nicht eingerechnet"]]);
   sec("Einmalige Zahlungen", p.flows.length ? p.flows.map(f => [f.type === "in" ? "Zuzahlung" : "Entnahme", `${eur(f.amt)} mit ${f.age}, in heutiger Kaufkraft` + (f.type === "in" ? ", kommt in Topf 3" : ", Steuer beim Verkauf eingerechnet")]) : [["", "keine"]]);
   const s0 = r.start;
   sec("Töpfe", [["Topf 1 · Geldmarkt-ETF", `${fmts.y1(p.y1)} Raten, zum Start ${eurR(s0.t1)}`], ["Topf 2 · Anleihen", p.y2 ? `${fmts.y2(p.y2)} Vorrat, zum Start ${eurR(s0.t2)}, etwa 60 % Staats- und 40 % Unternehmensanleihen` : "nicht genutzt"], ["Topf 3 · Welt-Aktien-ETF", `der Rest, zum Start ${eurR(s0.t3)}`],
@@ -1620,7 +1632,8 @@ ranges.forEach(id => $(id).addEventListener("input", () => {
   schedule();
 }));
 ["idx", "skip", "guard", "dnocap", "in-on", "out-on", "pens-on"].forEach(id => $(id).addEventListener("change", schedule));
-["pAge", "pAmt"].forEach(id => $(id).addEventListener("input", schedule));
+["pAge", "pBr"].forEach(id => $(id).addEventListener("input", schedule));
+document.querySelectorAll("[data-pded]").forEach(b => b.addEventListener("click", () => { setPded(+b.dataset.pded); schedule(); }));
 document.querySelectorAll("[data-xg]").forEach(b => b.addEventListener("click", () => { setXg(+b.dataset.xg); schedule(); }));
 $("idx").addEventListener("change", () => setXg(xg)); $("net").addEventListener("input", () => setXg(xg));
 ["in-age", "in-amt", "out-age", "out-amt"].forEach(id => $(id).addEventListener("input", schedule));
@@ -1637,10 +1650,11 @@ $("m-nom").addEventListener("click", () => { mode = "nom"; $("m-nom").setAttribu
 $("reset").addEventListener("click", () => {
   Object.keys(NUMV).forEach(k => delete NUMV[k]); Object.entries(ORIGMAX).forEach(([k, m]) => { $(k).max = m; });
   Object.entries(DEFAULTS).forEach(([k, v]) => { const el = $(k); if (el.type === "checkbox") el.checked = v; else el.value = v; });
-  setScen("v"); setModel("r"); setWmode("fix"); setStress("none"); setXg(0); schedule();
+  setScen("v"); setModel("r"); setWmode("fix"); setStress("none"); setXg(0); setPded(30); schedule();
 });
 let rz = 0; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => last && render(), 150); });
 
+setPded(30);
 setScen("v"); setModel("r"); setWmode("fix"); setStress("none"); setXg(0);
 
 /* ---------- App: Eingaben auf dem Gerät speichern ---------- */
@@ -1649,7 +1663,7 @@ function appSave() {
   try {
     const vals = {};
     document.querySelectorAll("input[id]").forEach(el => { if (!/-n$/.test(el.id)) vals[el.id] = el.type === "checkbox" ? el.checked : el.value; });
-    localStorage.setItem(APPKEY, JSON.stringify({ vals, numv: Object.assign({}, NUMV), scen, model, mode, wmode, stress, xg }));
+    localStorage.setItem(APPKEY, JSON.stringify({ vals, numv: Object.assign({}, NUMV), scen, model, mode, wmode, stress, xg, pded }));
   } catch (e) {}
 }
 function appRestore() {
@@ -1661,6 +1675,7 @@ function appRestore() {
   if (s.wmode === "fix" || s.wmode === "dyn") setWmode(s.wmode);
   if (s.stress && (s.stress === "none" || STRESS[s.stress])) setStress(s.stress);
   if ([0, 0.5, 1].includes(s.xg)) setXg(s.xg); else setXg(0);
+  if ([20, 30, 40].includes(s.pded)) setPded(s.pded);
   if (s.mode === "real" || s.mode === "nom") { mode = s.mode; $("m-real").setAttribute("aria-pressed", String(mode === "real")); $("m-nom").setAttribute("aria-pressed", String(mode === "nom")); }
   matchScen();
 }
