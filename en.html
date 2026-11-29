@@ -71,6 +71,7 @@ header h1 {
 header p { margin: 0; color: var(--muted); max-width: 68ch; }
 .lang { float: right; font-size: 0.9rem; font-weight: 600; color: var(--accent); text-decoration: none; border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; background: var(--surface); }
 .copy a { color: inherit; }
+.adv.flows { gap: 12px; margin-top: 10px; }
 .copy { color: var(--muted); font-size: 0.85rem; text-align: center; padding: 8px 0 4px; border-top: 1px solid var(--line); }
 .pots-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 12px; font-size: 0.86rem; color: var(--muted); }
 .pots-legend span { display: inline-flex; align-items: center; gap: 6px; }
@@ -313,9 +314,10 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
         </div>
       </div>
 
-      <div class="ctl">
-        <label>One-off payments</label>
-        <p class="hint" style="margin-top:-2px">For example a life insurance payout, an inheritance or a house sale, or a large expense such as a car or a renovation.</p>
+      <details id="flow-d">
+        <summary>One-off payments</summary>
+        <div class="adv flows">
+        <p class="hint">For example a life insurance payout, an inheritance or a house sale, or a large expense such as a car or a renovation.</p>
         <div class="check"><input type="checkbox" id="in-on"><label for="in-on">One-off deposit</label></div>
         <div class="subctl" id="in-c" hidden>
           <div class="ctl">
@@ -340,7 +342,8 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
             <p class="hint">In today's purchasing power, the amount you need in your account. Tax on the sale is included. The money comes from Pot 3, or from Pot 2 in crisis years.</p>
           </div>
         </div>
-      </div>
+        </div>
+      </details>
 
       <details id="adv-d">
         <summary>More settings for advanced users</summary>
@@ -1011,7 +1014,9 @@ function drawMini(el, age0, st, ymax, ref) {
 
 /* ---------- Render ---------- */
 let last = null;
+let flowOpened = false;
 function run() {
+  if (!flowOpened) { flowOpened = true; if ($("in-on").checked || $("out-on").checked) $("flow-d").open = true; }
   syncOutputs();
   const p = readParams();
   const r = simulate(p, false);

@@ -227,6 +227,7 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
 .lev-undo { margin: 8px 0 0; font-size: 0.88rem; color: var(--muted); }
 .linkbtn { font: inherit; font-weight: 700; color: var(--accent); background: none; border: 0; padding: 4px 2px; cursor: pointer; text-decoration: underline; }
 #lev-t { margin: 0 0 10px; }
+.adv.flows { gap: 12px; margin-top: 10px; }
 .copy { color: var(--muted); font-size: 0.85rem; text-align: center; padding: 8px 0 4px; border-top: 1px solid var(--line); }
 .pdfrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
 .pdfrow:has(.pdfbtn[hidden]) { display: none; }
@@ -313,9 +314,10 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
         </div>
       </div>
 
-      <div class="ctl">
-        <label>Einmalige Zahlungen</label>
-        <p class="hint" style="margin-top:-2px">Zum Beispiel eine Lebensversicherung, ein Erbe oder ein Hausverkauf, oder eine große Ausgabe wie ein Auto oder ein Umbau.</p>
+      <details id="flow-d">
+        <summary>Einmalige Zahlungen</summary>
+        <div class="adv flows">
+        <p class="hint">Zum Beispiel eine Lebensversicherung, ein Erbe oder ein Hausverkauf, oder eine große Ausgabe wie ein Auto oder ein Umbau.</p>
         <div class="check"><input type="checkbox" id="in-on"><label for="in-on">Einmalige Zuzahlung</label></div>
         <div class="subctl" id="in-c" hidden>
           <div class="ctl">
@@ -340,7 +342,8 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
             <p class="hint">In heutiger Kaufkraft, so viel brauchst du auf dem Konto. Die Steuer beim Verkauf ist eingerechnet. Das Geld kommt aus Topf 3, in Krisenjahren aus Topf 2.</p>
           </div>
         </div>
-      </div>
+        </div>
+      </details>
 
       <details id="adv-d">
         <summary>Weitere Einstellungen für Fortgeschrittene</summary>
@@ -1011,7 +1014,9 @@ function drawMini(el, age0, st, ymax, ref) {
 
 /* ---------- Rendern ---------- */
 let last = null;
+let flowOpened = false;
 function run() {
+  if (!flowOpened) { flowOpened = true; if ($("in-on").checked || $("out-on").checked) $("flow-d").open = true; }
   syncOutputs();
   const p = readParams();
   const r = simulate(p, false);
