@@ -238,6 +238,9 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
 .pdfbtn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .pdfbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pdfrow .hint { margin: 0; }
+.lbrow { margin-top: 12px; }
+a.pdfbtn { text-decoration: none; display: inline-flex; align-items: center; }
+.fazit a { color: var(--accent); }
 .taxbox ul { margin: 4px 0 6px; padding-left: 18px; }
 .smalls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 760px) { .smalls { grid-template-columns: minmax(0, 1fr); } }
@@ -552,6 +555,7 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
         </div>
         <div class="stack" aria-hidden="true"><i id="s1" style="background:var(--pot1)"></i><i id="s2" style="background:var(--pot2)"></i><i id="s3" style="background:var(--pot3)"></i></div>
         <p class="hint" style="margin-top:10px">Topf 1 zahlt die Raten der nächsten 12 Monate. Topf 2 ist der Vorrat für Krisenjahre, etwa 60 % Staats- und 40 % Unternehmensanleihen guter Bonität. Topf 3 wächst langfristig. Einmal im Jahr wird umgeschichtet; dabei hilft das Drei-Töpfe-Logbuch.</p>
+        <div class="pdfrow lbrow"><a class="pdfbtn" id="lb-link" href="https://bnkstr88.github.io/3-T-pfe-Rechner-Logbuch/" target="_blank" rel="noopener">Zum Logbuch ›</a><button type="button" class="pdfbtn" id="lb-take" hidden>Plan ins Logbuch übernehmen</button></div>
       </section>
 
       <details class="panel notes fazit" open>
@@ -563,7 +567,7 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
           <li><strong>Die ersten Jahre sind die kritische Phase.</strong> Eine Krise gleich zu Beginn schadet mehr als dieselbe Krise zehn oder zwanzig Jahre später. Ein gefüllter Topf 2 und eine anpassbare Rate schützen genau diese Zeit.</li>
           <li><strong>Die Annahmen zählen mehr als jede Nachkommastelle.</strong> Schon ein Prozentpunkt mehr oder weniger Rendite, höhere Kosten, schneller steigende Ausgaben oder ein paar Lebensjahre mehr verschieben das Ergebnis spürbar. Die Erfolgsquote ist deshalb kein Versprechen, sondern zeigt, wie robust ein Plan ist. Der Vergleich zweier Einstellungen sagt mehr als eine einzelne Zahl.</li>
           <li><strong>Kosten klein halten, Steuer einplanen.</strong> Breit gestreute, günstige ETFs lassen mehr Rendite übrig. Steuer fällt vor allem in guten Jahren an, in Krisen kaum.</li>
-          <li><strong>Einmal im Jahr nachsteuern.</strong> Der Plan wird nicht beim Start entschieden, sondern jedes Jahr neu: Töpfe auffüllen, Rate prüfen, bei Bedarf anpassen. Dabei hilft das Drei-Töpfe-Logbuch.</li>
+          <li><strong>Einmal im Jahr nachsteuern.</strong> Der Plan wird nicht beim Start entschieden, sondern jedes Jahr neu: Töpfe auffüllen, Rate prüfen, bei Bedarf anpassen. Dabei hilft das <a href="https://bnkstr88.github.io/3-T-pfe-Rechner-Logbuch/" target="_blank" rel="noopener">Drei-Töpfe-Logbuch</a>.</li>
         </ol>
       </details>
 
@@ -1487,6 +1491,18 @@ async function pdfSave() {
 $("pdf-b").addEventListener("click", pdfSave);
 if (window.claude && typeof window.claude.use === "function") window.claude.use("downloads").then(d => { DL = d; $("pdf-b").hidden = !d; }).catch(() => {});
 else $("pdf-b").hidden = false;
+
+/* ---------- Plan ins Logbuch übernehmen (nur außerhalb von claude.ai; die Werte reisen in der Adresse mit) ---------- */
+const LB_URL = "https://bnkstr88.github.io/3-T-pfe-Rechner-Logbuch/";
+function lbTake() {
+  const p = last.p, q = new URLSearchParams({ from: "rechner", cap: p.cap, net: p.net, a0: p.age0, a1: p.age1, y1: p.y1, y2: p.y2,
+    inf: Math.round(p.inf * 10000) / 100, m: p.wmode === "dyn" ? "dyn" : "fix", sw: Math.max(1, Math.round(Math.max(p.dcut, p.dup) * 100)),
+    fl: Math.round(p.dfloor * 100), cp: isFinite(p.dcap) ? Math.round(p.dcap * 100) : "", idx: p.indexed ? 1 : 0, skip: p.skipLoss ? 1 : 0, gk: p.guard ? 1 : 0, xg: Math.round(p.xg * 1000) / 10 });
+  const a = document.createElement("a"); a.href = LB_URL + "?" + q.toString(); a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove();
+}
+$("lb-take").addEventListener("click", lbTake);
+if (!window.claude) $("lb-take").hidden = false;
+
 /* ---------- Ereignisse ---------- */
 let raf = 0;
 const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(run); };

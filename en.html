@@ -238,6 +238,9 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
 .pdfbtn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .pdfbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .pdfrow .hint { margin: 0; }
+.lbrow { margin-top: 12px; }
+a.pdfbtn { text-decoration: none; display: inline-flex; align-items: center; }
+.fazit a { color: var(--accent); }
 .taxbox ul { margin: 4px 0 6px; padding-left: 18px; }
 .smalls { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 760px) { .smalls { grid-template-columns: minmax(0, 1fr); } }
@@ -551,7 +554,8 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
           <div class="pot" style="--c:var(--pot3)"><span class="n">Pot 3 · Global equity ETF</span><span class="a" id="p3"></span><span class="d" id="p3d"></span></div>
         </div>
         <div class="stack" aria-hidden="true"><i id="s1" style="background:var(--pot1)"></i><i id="s2" style="background:var(--pot2)"></i><i id="s3" style="background:var(--pot3)"></i></div>
-        <p class="hint" style="margin-top:10px">Pot 1 pays the withdrawals for the next 12 months. Pot 2 is the reserve for crisis years, about 60% government and 40% investment-grade corporate bonds. Pot 3 grows over the long term. The pots are rebalanced once a year.</p>
+        <p class="hint" style="margin-top:10px">Pot 1 pays the withdrawals for the next 12 months. Pot 2 is the reserve for crisis years, about 60% government and 40% investment-grade corporate bonds. Pot 3 grows over the long term. The pots are rebalanced once a year; the Three-Pot Logbook (in German) helps with this.</p>
+        <div class="pdfrow lbrow"><a class="pdfbtn" id="lb-link" href="https://bnkstr88.github.io/3-T-pfe-Rechner-Logbuch/" target="_blank" rel="noopener">To the logbook (German) ›</a><button type="button" class="pdfbtn" id="lb-take" hidden>Take the plan to the logbook</button></div>
       </section>
 
       <details class="panel notes fazit" open>
@@ -563,7 +567,7 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
           <li><strong>The first years are the critical phase.</strong> A crisis right at the start does more damage than the same crisis ten or twenty years later. A full Pot 2 and an adjustable withdrawal protect exactly this period.</li>
           <li><strong>The assumptions matter more than any decimal place.</strong> Even one percentage point more or less return, higher costs, faster-rising spending or a few more years of life shift the result noticeably. The success rate is therefore not a promise; it shows how robust a plan is. Comparing two settings tells you more than a single number.</li>
           <li><strong>Keep costs low and plan for tax.</strong> Broadly diversified, low-cost ETFs leave more of the return. Tax is due mainly in good years, hardly at all in crises.</li>
-          <li><strong>Adjust once a year.</strong> The plan is not decided at the start but anew each year: refill the pots, check the withdrawal, adjust if needed. The Three-Pot Logbook helps with this.</li>
+          <li><strong>Adjust once a year.</strong> The plan is not decided at the start but anew each year: refill the pots, check the withdrawal, adjust if needed. The <a href="https://bnkstr88.github.io/3-T-pfe-Rechner-Logbuch/" target="_blank" rel="noopener">Three-Pot Logbook</a> (in German) helps with this.</li>
         </ol>
       </details>
 
@@ -1487,6 +1491,18 @@ async function pdfSave() {
 $("pdf-b").addEventListener("click", pdfSave);
 if (window.claude && typeof window.claude.use === "function") window.claude.use("downloads").then(d => { DL = d; $("pdf-b").hidden = !d; }).catch(() => {});
 else $("pdf-b").hidden = false;
+
+/* ---------- Take the plan to the logbook (outside claude.ai only; the values travel in the address) ---------- */
+const LB_URL = "https://bnkstr88.github.io/3-T-pfe-Rechner-Logbuch/";
+function lbTake() {
+  const p = last.p, q = new URLSearchParams({ from: "rechner", cap: p.cap, net: p.net, a0: p.age0, a1: p.age1, y1: p.y1, y2: p.y2,
+    inf: Math.round(p.inf * 10000) / 100, m: p.wmode === "dyn" ? "dyn" : "fix", sw: Math.max(1, Math.round(Math.max(p.dcut, p.dup) * 100)),
+    fl: Math.round(p.dfloor * 100), cp: isFinite(p.dcap) ? Math.round(p.dcap * 100) : "", idx: p.indexed ? 1 : 0, skip: p.skipLoss ? 1 : 0, gk: p.guard ? 1 : 0, xg: Math.round(p.xg * 1000) / 10 });
+  const a = document.createElement("a"); a.href = LB_URL + "?" + q.toString(); a.target = "_blank"; a.rel = "noopener"; document.body.appendChild(a); a.click(); a.remove();
+}
+$("lb-take").addEventListener("click", lbTake);
+if (!window.claude) $("lb-take").hidden = false;
+
 /* ---------- Events ---------- */
 let raf = 0;
 const schedule = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(run); };
