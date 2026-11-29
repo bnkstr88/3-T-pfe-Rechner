@@ -314,6 +314,16 @@ details.notes > summary { cursor: pointer; font-weight: 600; color: var(--accent
         </div>
       </div>
 
+      <div class="ctl">
+        <label id="xg-l">Deine Ausgaben steigen</label>
+        <div class="seg" role="group" aria-labelledby="xg-l">
+          <button type="button" data-xg="0">wie die Inflation</button>
+          <button type="button" data-xg="0.5">0,5 % schneller</button>
+          <button type="button" data-xg="1">1 % schneller</button>
+        </div>
+        <p class="hint" id="xg-h"></p>
+      </div>
+
       <details id="flow-d">
         <summary>Einmalige Zahlungen</summary>
         <div class="adv flows">
@@ -641,13 +651,14 @@ function genPath(p, i, Y) {
 
 function nextRate(s, p, total, portRet, inf, left, keep, defl) {
   if (p.wmode === "dyn") {
-    const prev = s.base, g = p.indexed ? 1 + inf : 1, D = p.indexed ? defl : 1;
+    s.xf = (s.xf || 1) * (1 + (p.indexed ? p.xg || 0 : 0));
+    const prev = s.base, g = p.indexed ? (1 + inf) * (1 + (p.xg || 0)) : 1, D = p.indexed ? defl * s.xf : 1;
     const target = s.iwr * Math.max(total, 0) * keep / 12;
     let nb = Math.min(Math.max(target, prev * g * (1 - p.dcut)), prev * g * (1 + p.dup));
     nb = Math.min(Math.max(nb, p.net * p.dfloor * D), p.net * p.dcap * D);
     s.base = nb; return;
   }
-  if (p.indexed && !(p.skipLoss && portRet < 0)) s.base *= 1 + inf;
+  if (p.indexed && !(p.skipLoss && portRet < 0)) s.base *= (1 + inf) * (1 + (p.xg || 0));
   if (p.guard && total > 0) {
     const cwr = s.base * 12 / keep / total;
     if (cwr > 1.2 * s.iwr && left > 15) s.base *= 0.9;
@@ -662,7 +673,7 @@ function simulate(p, lite, n) {
   // Steuer wie im echten Depot, mit festen Annahmen: Abgeltungsteuer und Soli, Teilfreistellung 30 % beim Aktien-ETF,
   // Sparerpauschbetrag 1.000 €, Vorabpauschale mit Basiszins 3,2 % (folgt der Inflation), 30 % Kursgewinn in Topf 3 zum Start
   const TR = 0.26375, FB = 1000, bzE = Math.max(0, 0.032 + p.inf - 0.02), g0 = p.gain0 || 0;
-  const g = p.indexed ? 1 + p.inf : 1;
+  const g = p.indexed ? (1 + p.inf) * (1 + (p.xg || 0)) : 1;
   const geo = (from, to) => { let s = 0; for (let k = from; k < to; k++) s += Math.pow(g, k); return s; };
   const totR = lite ? null : new Float64Array((Y + 1) * N), totN = lite ? null : new Float64Array((Y + 1) * N);
   const rateR = lite ? null : new Float64Array(Y * N), rateN = lite ? null : new Float64Array(Y * N);
@@ -835,7 +846,7 @@ const eur = v => nf0.format(Math.round(v)) + " €";
 const eur10 = v => nf0.format(Math.round(v / 10) * 10) + " €";
 const eurR = v => { const a = Math.abs(v); if (a >= 1e6) return nf1.format(v / 1e6) + " Mio. €"; if (a >= 1e4) return nf0.format(Math.round(v / 1000) * 1000) + " €"; return nf0.format(Math.round(v / 10) * 10) + " €"; };
 const axisEur = v => v >= 1e6 ? nf1.format(v / 1e6) + " Mio." : v >= 1000 ? nf0.format(v / 1000) + " T€" : nf0.format(v) + " €";
-let scen = "v", model = "r", mode = "real", wmode = "fix", stress = "none";
+let scen = "v", model = "r", mode = "real", wmode = "fix", stress = "none", xg = 0;
 
 const fmts = {
   cap: v => eur(v), net: v => eur(v), age0: v => v + " Jahre", age1: v => v + " Jahre",
@@ -858,7 +869,7 @@ function readParams(over) {
     dcut: v("dcut") / 100, dup: v("dup") / 100, dfloor: v("dfloor") / 100,
     dcap: $("dnocap").checked ? Infinity : v("dcap") / 100,
     floor: wmode === "dyn" ? v("dfloor") / 100 : 1 - v("drop") / 100,
-    indexed: $("idx").checked, skipLoss: wmode === "fix" && $("skip").checked,
+    indexed: $("idx").checked, xg: $("idx").checked ? xg / 100 : 0, skipLoss: wmode === "fix" && $("skip").checked,
     model, stress,
     flows: [["in", "in"], ["out", "out"]].filter(([k]) => $(k + "-on").checked)
       .map(([k, type]) => ({ type, age: v(k + "-age"), y: v(k + "-age") - age0, amt: v(k + "-amt") }))
@@ -881,6 +892,13 @@ function matchScen() {
   setScen(hit || "e");
 }
 function setModel(m) { model = m; pressed("[data-model]", "model", m); $("model-h").textContent = MODEL_TXT[m]; }
+function setXg(v) {
+  xg = v; pressed("[data-xg]", "xg", v);
+  const idx = $("idx").checked, net = +$("net").value, n20 = net * Math.pow(1 + v / 100, 20);
+  $("xg-h").textContent = !idx ? "Gilt nur, wenn die Rate mit der Inflation steigt (unter „Weitere Einstellungen“ ist das gerade aus)."
+    : v === 0 ? "Die Rate steigt jedes Jahr genau mit der Inflation. Wähle mehr, wenn deine Kosten schneller steigen, etwa Kranken- und Pflegeversicherung oder später Pflege."
+    : `Die Rate steigt jedes Jahr um die Inflation plus ${nf1.format(v)} %. Aus ${eur(net)} werden so in 20 Jahren ${eur10(n20)} in heutiger Kaufkraft. Sinnvoll, wenn etwa Kranken- und Pflegeversicherung oder später Pflege schneller teurer werden als der Durchschnitt.`;
+}
 function setWmode(m) {
   wmode = m; pressed("[data-wmode]", "wmode", m);
   $("wm-h").textContent = WM_TXT[m];
@@ -1053,7 +1071,7 @@ function render() {
     $("headline").textContent = `In ${sc} % der Zukünfte reicht das Geld bis ${p.age1}.`;
     let sub;
     if (p.wmode === "dyn") sub = `Deine Rate liegt mit ${a8} typischerweise bei ${eur10(pct(r8, 0.5))} ${unit}. Läuft es schlecht, bei ${eur10(pct(r8, 0.1))}, läuft es gut, bei ${eur10(pct(r8, 0.9))}.`;
-    else if (real) sub = p.indexed ? `Deine Rate behält dabei immer ihre Kaufkraft von heute ${eur10(p.net)}.` : `Deine Rate bleibt auf dem Konto bei ${eur10(p.net)}, verliert aber jedes Jahr an Kaufkraft.`;
+    else if (real) sub = p.indexed ? (p.xg > 0 ? `Deine Rate steigt dabei jedes Jahr um ${nf1.format(p.xg * 100)} % mehr als die Inflation, bis ${a8} auf ${eur10(pct(r8, 0.5))} in heutiger Kaufkraft.` : `Deine Rate behält dabei immer ihre Kaufkraft von heute ${eur10(p.net)}.`) : `Deine Rate bleibt auf dem Konto bei ${eur10(p.net)}, verliert aber jedes Jahr an Kaufkraft.`;
     else sub = p.indexed ? `Auf dem Kontoauszug steigt deine Rate mit der Inflation, bis ${a8} typischerweise auf ${eur10(pct(r8, 0.5))}.` : `Deine Rate bleibt auf dem Konto bei ${eur10(p.net)}.`;
     if (sc < 100) {
       const fa = r.failAges.slice().sort((a, b) => a - b), med = fa[Math.floor(fa.length / 2)];
@@ -1094,7 +1112,7 @@ function render() {
   let rh = real ? "In heutiger Kaufkraft. " : "Auf dem Kontoauszug, ohne Abzug der Inflation. ";
   if (p.wmode === "dyn") rh += `Die Rate folgt dem Depot, pro Jahr höchstens ${Math.round(p.dcut * 100)} % weniger oder ${Math.round(p.dup * 100)} % mehr, und fällt nie unter ${eur10(p.net * p.dfloor)}${isFinite(p.dcap) ? ` oder über ${eur10(p.net * p.dcap)}` : ""}. Fällt sie auf 0 €, ist das Geld aufgebraucht.`;
   else if (!p.indexed) rh += "Die Rate bleibt auf dem Konto gleich und verliert so jedes Jahr an Kaufkraft.";
-  else rh += "Die Rate steigt mit der Inflation. Fällt sie auf 0 €, ist das Geld aufgebraucht.";
+  else rh += (p.xg > 0 ? `Die Rate steigt mit der Inflation plus ${nf1.format(p.xg * 100)} % pro Jahr.` : "Die Rate steigt mit der Inflation.") + " Fällt sie auf 0 €, ist das Geld aufgebraucht.";
   $("rate-h").textContent = rh;
   const marks = [0, 5, 10, 20, 30].filter(k => k < Y).concat([Y - 1]).filter((v, i, a) => a.indexOf(v) === i);
   last.ch = { ages, W, RT, rm, rl, rg, marks, shade: st ? st.eq.length : 0 };
@@ -1308,6 +1326,7 @@ function pdfInputs() {
   sec("Rate", [["Regel", p.wmode === "dyn"
       ? `flexibel, pro Jahr höchstens −${Math.round(p.dcut * 100)} % oder +${Math.round(p.dup * 100)} %, nie unter ${Math.round(p.dfloor * 100)} % (${eur10(p.net * p.dfloor)})` + (isFinite(p.dcap) ? `, nie über ${Math.round(p.dcap * 100)} % (${eur10(p.net * p.dcap)})` : "") + (p.indexed ? ", Grenzen in heutiger Kaufkraft" : ", ohne Inflationsausgleich")
       : "fest" + (p.indexed ? ", steigt jedes Jahr mit der Inflation" : ", bleibt auf dem Konto gleich") + (p.skipLoss ? ", nach Verlustjahren nicht erhöht" : "") + (p.guard ? ", Leitplanken nach Guyton und Klinger" : "")],
+    ["Ausgaben steigen", p.xg > 0 ? `${nf1.format(p.xg * 100)} % pro Jahr schneller als die Inflation` : "wie die Inflation"],
     rules && ["Bewertung", `Erfolg nur, wenn die Rate real nie unter ${eur10(p.net * p.floor)} fällt`]]);
   sec("Einmalige Zahlungen", p.flows.length ? p.flows.map(f => [f.type === "in" ? "Zuzahlung" : "Entnahme", `${eur(f.amt)} mit ${f.age}, in heutiger Kaufkraft` + (f.type === "in" ? ", kommt in Topf 3" : ", Steuer beim Verkauf eingerechnet")]) : [["", "keine"]]);
   const s0 = r.start;
@@ -1452,6 +1471,8 @@ ranges.forEach(id => $(id).addEventListener("input", () => {
   schedule();
 }));
 ["idx", "skip", "guard", "dnocap", "in-on", "out-on"].forEach(id => $(id).addEventListener("change", schedule));
+document.querySelectorAll("[data-xg]").forEach(b => b.addEventListener("click", () => { setXg(+b.dataset.xg); schedule(); }));
+$("idx").addEventListener("change", () => setXg(xg)); $("net").addEventListener("input", () => setXg(xg));
 ["in-age", "in-amt", "out-age", "out-amt"].forEach(id => $(id).addEventListener("input", schedule));
 document.querySelectorAll("[data-scen]").forEach(b => b.addEventListener("click", () => {
   if (b.dataset.scen === "e") { $("adv-d").open = true; setScen("e"); $("re").focus(); return; }
@@ -1465,11 +1486,11 @@ $("m-real").addEventListener("click", () => { mode = "real"; $("m-real").setAttr
 $("m-nom").addEventListener("click", () => { mode = "nom"; $("m-nom").setAttribute("aria-pressed", "true"); $("m-real").setAttribute("aria-pressed", "false"); render(); });
 $("reset").addEventListener("click", () => {
   Object.entries(DEFAULTS).forEach(([k, v]) => { const el = $(k); if (el.type === "checkbox") el.checked = v; else el.value = v; });
-  setScen("v"); setModel("r"); setWmode("fix"); setStress("none"); schedule();
+  setScen("v"); setModel("r"); setWmode("fix"); setStress("none"); setXg(0); schedule();
 });
 let rz = 0; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => last && render(), 150); });
 
-setScen("v"); setModel("r"); setWmode("fix"); setStress("none");
+setScen("v"); setModel("r"); setWmode("fix"); setStress("none"); setXg(0);
 
 /* ---------- App: Eingaben auf dem Gerät speichern ---------- */
 const APPKEY = "dtr-app-state-v1";
@@ -1477,7 +1498,7 @@ function appSave() {
   try {
     const vals = {};
     document.querySelectorAll("input[id]").forEach(el => { vals[el.id] = el.type === "checkbox" ? el.checked : el.value; });
-    localStorage.setItem(APPKEY, JSON.stringify({ vals, scen, model, mode, wmode, stress }));
+    localStorage.setItem(APPKEY, JSON.stringify({ vals, scen, model, mode, wmode, stress, xg }));
   } catch (e) {}
 }
 function appRestore() {
@@ -1487,6 +1508,7 @@ function appRestore() {
   if (s.model === "r" || s.model === "s") setModel(s.model);
   if (s.wmode === "fix" || s.wmode === "dyn") setWmode(s.wmode);
   if (s.stress && (s.stress === "none" || STRESS[s.stress])) setStress(s.stress);
+  if ([0, 0.5, 1].includes(s.xg)) setXg(s.xg); else setXg(0);
   if (s.mode === "real" || s.mode === "nom") { mode = s.mode; $("m-real").setAttribute("aria-pressed", String(mode === "real")); $("m-nom").setAttribute("aria-pressed", String(mode === "nom")); }
   matchScen();
 }
