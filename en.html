@@ -205,6 +205,19 @@ select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 1060px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .subctl { display: grid; gap: 14px; border-left: 3px solid var(--accent); padding-left: 12px; margin-top: -6px; }
 .subctl[hidden] { display: none; }
+.flist { display: grid; gap: 8px; }
+.flist:empty { display: none; }
+.frow { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px 8px; border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; }
+.frow .seg { grid-template-columns: 1fr 1fr; }
+.frow .fvals { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.frow .num { width: 6.2em; }
+.frow .num.s { width: 3.2em; }
+.frow .seg button { padding: 6px 4px; }
+.frow .fv { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.frow .frm { font: inherit; font-size: 1.2rem; line-height: 1; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 8px; background: none; color: var(--muted); cursor: pointer; }
+.frow .frm:hover { color: var(--ink); }
+.fadd { display: flex; flex-wrap: wrap; gap: 8px; }
+.fadd button:disabled { opacity: 0.45; cursor: default; }
 .chart .high { fill: none; stroke: var(--good); stroke-width: 1.6; stroke-dasharray: 2 3; }
 .chart .doth { fill: var(--good); }
 .ratetab { overflow-x: auto; margin-top: 10px; }
@@ -341,31 +354,10 @@ a.pdfbtn { text-decoration: none; display: inline-flex; align-items: center; }
       <details id="flow-d">
         <summary>One-off payments</summary>
         <div class="adv flows">
-        <p class="hint">For example a life insurance payout, an inheritance or a house sale, or a large expense such as a car or a renovation.</p>
-        <div class="check"><input type="checkbox" id="in-on"><label for="in-on">One-off deposit</label></div>
-        <div class="subctl" id="in-c" hidden>
-          <div class="ctl">
-            <div class="ctl-head"><label for="in-age">At age</label><output id="in-age-o" for="in-age"></output></div>
-            <input type="range" id="in-age" min="18" max="99" step="1" value="60">
-          </div>
-          <div class="ctl">
-            <div class="ctl-head"><label for="in-amt">Amount</label><output id="in-amt-o" for="in-amt"></output></div>
-            <input type="range" id="in-amt" min="0" max="1000000" step="5000" value="100000">
-            <p class="hint">In today's purchasing power, after tax. The money goes into Pot 3.</p>
-          </div>
-        </div>
-        <div class="check"><input type="checkbox" id="out-on"><label for="out-on">One-off withdrawal</label></div>
-        <div class="subctl" id="out-c" hidden>
-          <div class="ctl">
-            <div class="ctl-head"><label for="out-age">At age</label><output id="out-age-o" for="out-age"></output></div>
-            <input type="range" id="out-age" min="18" max="99" step="1" value="65">
-          </div>
-          <div class="ctl">
-            <div class="ctl-head"><label for="out-amt">Amount</label><output id="out-amt-o" for="out-amt"></output></div>
-            <input type="range" id="out-amt" min="0" max="500000" step="5000" value="30000">
-            <p class="hint">In today's purchasing power, the amount you need in your account. Tax on the sale is included. The money comes from Pot 3, or from Pot 2 in crisis years.</p>
-          </div>
-        </div>
+          <p class="hint">For example a life insurance payout, an inheritance or a house sale, or a large expense such as a car or a renovation. You can add several payments at different times.</p>
+          <div id="flow-list" class="flist"></div>
+          <div class="fadd"><button type="button" class="reset" id="add-in">+ Deposit</button><button type="button" class="reset" id="add-out">+ Withdrawal</button></div>
+          <p class="hint">Amounts in today's purchasing power. A deposit is after tax and goes into Pot 3. For a withdrawal, what counts is the amount that reaches your account; tax on the sale is included. It comes from Pot 3, or from Pot 2 in crisis years. Up to 8 payments.</p>
         </div>
       </details>
 
@@ -905,7 +897,7 @@ const WM_TXT = {
   fix: "The withdrawal rises with inflation every year, however markets perform. Easy to plan, but the money runs out sooner in bad futures.",
   dyn: "When markets do badly you withdraw a little less, when they do well a little more. This makes the plan considerably safer.",
 };
-const DEFAULTS = { cap: 700000, net: 1200, age0: 50, age1: 90, y1: 1, y2: 5, re: 5, rb: 2.75, rc: 1, vol: 16, inf: 2, ter: 0.3, idx: true, skip: false, guard: false, drop: 25, dcut: 10, dup: 10, dfloor: 75, dcap: 150, dnocap: true, "in-on": false, "in-age": 60, "in-amt": 100000, "out-on": false, "out-age": 65, "out-amt": 30000, "pens-on": false, pAge: 67, pBr: 2000 };
+const DEFAULTS = { cap: 700000, net: 1200, age0: 50, age1: 90, y1: 1, y2: 5, re: 5, rb: 2.75, rc: 1, vol: 16, inf: 2, ter: 0.3, idx: true, skip: false, guard: false, drop: 25, dcut: 10, dup: 10, dfloor: 75, dcap: 150, dnocap: true, "pens-on": false, pAge: 67, pBr: 2000 };
 const $ = id => document.getElementById(id);
 const nf0 = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 0 });
 const nf1 = new Intl.NumberFormat("en-GB", { maximumFractionDigits: 1, minimumFractionDigits: 0 });
@@ -927,7 +919,7 @@ const ranges = Object.keys(fmts);
 // Number fields next to every slider: the typed value is used exactly, the slider shows it rounded
 const NUMCFG = {
   cap: { pre: "€", u: "", d: 0, soft: 2e7 }, net: { pre: "€", u: "", d: 0, soft: 5e4 }, age0: { u: "years", d: 0 }, age1: { pre: "age", u: "", d: 0 },
-  dfloor: { u: "%", d: 0, x: 1 }, "in-age": { u: "", d: 0 }, "in-amt": { pre: "€", u: "", d: 0, soft: 2e7 }, "out-age": { u: "", d: 0 }, "out-amt": { pre: "€", u: "", d: 0, soft: 2e7 },
+  dfloor: { u: "%", d: 0, x: 1 },
   pAge: { pre: "age", u: "", d: 0 }, pBr: { pre: "€", u: "", d: 0, soft: 2e4 },
   re: { u: "%", d: 2 }, rb: { u: "%", d: 2 }, rc: { u: "%", d: 2 }, ter: { u: "%", d: 2 }, vol: { u: "%", d: 1 }, inf: { u: "%", d: 2 },
   y1: { u: "years", one: "year", d: 0 }, y2: { u: "years", one: "year", d: 0 }, drop: { pre: "at most", u: "%", d: 0 }, dcut: { pre: "−", u: "%", d: 0 }, dup: { pre: "+", u: "%", d: 0 }, dcap: { u: "%", d: 0, x: 1 },
@@ -988,8 +980,7 @@ function readParams(over) {
     indexed: $("idx").checked, xg: $("idx").checked ? xg / 100 : 0, skipLoss: wmode === "fix" && $("skip").checked,
     model, stress,
     pOn: $("pens-on").checked, pAge: v("pAge"), pBr: v("pBr"), pDed: pded, pAmt: v("pBr") * (1 - pded / 100),
-    flows: [["in", "in"], ["out", "out"]].filter(([k]) => $(k + "-on").checked)
-      .map(([k, type]) => ({ type, age: v(k + "-age"), y: v(k + "-age") - age0, amt: v(k + "-amt") }))
+    flows: flowsClamped(age0, v("age1")).filter(f => f.amt > 0).map(f => ({ type: f.type, age: f.age, y: f.age - age0, amt: f.amt })).sort((a, b) => a.age - b.age || (a.type === "in" ? -1 : 1))
       .filter(f => f.y >= 0 && f.y < Math.max(v("age1"), age0 + 1) - age0),
   }, over || {});
 }
@@ -1049,6 +1040,59 @@ function syncPens() {
   $("net-l").textContent = on ? "Monthly to live on" : "Monthly withdrawal";
   $("net-h").textContent = on ? `Pension and portfolio together, after tax. Until ${gv("pAge")} the portfolio pays everything, ${gvx("pAmt") >= gvx("net") ? "then the pension alone is enough." : `then only ${eur(gvx("net") - gvx("pAmt"))} a month.`}` : "What arrives in your current account after tax.";
 }
+// One-off payments: any number (up to 8), each with type, age and amount in today's purchasing power
+let FLOWS = [];
+const FMAX = 8;
+const fNum = (x, d) => new Intl.NumberFormat(LOC, { maximumFractionDigits: d }).format(x);
+function flowBounds(a0, a1) { const lo = Math.ceil(a0); return [lo, Math.max(lo, Math.floor(a1) - 1)]; }
+function flowsClamped(a0, a1) { const [lo, hi] = flowBounds(a0, a1); return FLOWS.map(f => ({ ...f, age: Math.min(hi, Math.max(lo, Math.round(f.age))) })); }
+function flowsRender() {
+  const box = $("flow-list"); box.textContent = "";
+  FLOWS.forEach((f, i) => {
+    const row = document.createElement("div"); row.className = "frow";
+    row.innerHTML = `<div class="seg" role="group" aria-label="Deposit / Withdrawal"><button type="button" data-t="in">Deposit</button><button type="button" data-t="out">Withdrawal</button></div>` +
+      `<button type="button" class="frm" aria-label="Remove payment" title="Remove payment">×</button><div class="fvals">` +
+      `<span class="fv">at age <input class="num s" type="text" inputmode="numeric" autocomplete="off" aria-label="Age" data-k="age"></span>` +
+      `<span class="fv"><input class="num" type="text" inputmode="decimal" autocomplete="off" aria-label="Amount" data-k="amt"> €</span></div>`;
+    row.querySelectorAll("[data-t]").forEach(b => {
+      b.setAttribute("aria-pressed", String(b.dataset.t === f.type));
+      b.addEventListener("click", () => { f.type = b.dataset.t; row.querySelectorAll("[data-t]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.t === f.type))); schedule(); });
+    });
+    const ia = row.querySelector('[data-k="age"]'), im = row.querySelector('[data-k="amt"]');
+    ia.value = fNum(f.age, 0); im.value = fNum(f.amt, 0);
+    const commit = (el, k) => {
+      let x = parseNum(el.value);
+      if (!isFinite(x)) { el.value = fNum(f[k], 0); return; }
+      if (k === "age") { const [lo, hi] = flowBounds(gv("age0"), gv("age1")); x = Math.min(hi, Math.max(lo, Math.round(x))); }
+      else x = Math.max(0, Math.min(2e7, Math.round(x)));
+      f[k] = x; el.value = fNum(x, 0); schedule();
+    };
+    [[ia, "age"], [im, "amt"]].forEach(([el, k]) => {
+      el.addEventListener("change", () => commit(el, k));
+      el.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); commit(el, k); el.blur(); } });
+      el.addEventListener("focus", () => el.select());
+    });
+    row.querySelector(".frm").addEventListener("click", () => { FLOWS.splice(i, 1); flowsRender(); schedule(); });
+    box.appendChild(row);
+  });
+  const full = FLOWS.length >= FMAX;
+  ["add-in", "add-out"].forEach(id => { $(id).disabled = full; $(id).title = full ? "No more than 8 payments." : ""; });
+}
+function flowsSync() {
+  const [lo, hi] = flowBounds(gv("age0"), gv("age1"));
+  document.querySelectorAll('#flow-list [data-k="age"]').forEach((el, i) => {
+    const f = FLOWS[i]; if (!f) return; const c = Math.min(hi, Math.max(lo, f.age));
+    if (document.activeElement !== el) el.value = fNum(c, 0);
+  });
+}
+function flowAdd(type) {
+  if (FLOWS.length >= FMAX) return;
+  const [lo, hi] = flowBounds(gv("age0"), gv("age1"));
+  const same = FLOWS.filter(f => f.type === type), lastAge = same.length ? same[same.length - 1].age + 5 : (type === "in" ? 60 : 65);
+  FLOWS.push({ type, age: Math.min(hi, Math.max(lo, lastAge)), amt: type === "in" ? 100000 : 30000 });
+  flowsRender(); schedule();
+  const ins = document.querySelectorAll('#flow-list [data-k="amt"]'); if (ins.length) ins[ins.length - 1].focus();
+}
 function syncOutputs() {
   syncPens();
   const a0 = gv("age0"), a1 = $("age1");
@@ -1068,14 +1112,7 @@ function syncOutputs() {
     (vv <= 12 ? "That is calmer than global equities in the past." : vv <= 20 ? "That roughly matches global equities in the past (about 16%)." : vv <= 30 ? "That is much more volatile than a global equity ETF, more like single countries or sectors." : "That is extreme, more like single stocks or very risky investments. Meant as a stress test.") +
     " More volatility means more risk for the plan, even with the same average return.";
   syncSwing();
-  ["in", "out"].forEach(k => {
-    $(k + "-c").hidden = !$(k + "-on").checked;
-    const ag = $(k + "-age");
-    ag.min = Math.ceil(a0); ag.max = Math.max(Math.ceil(a0), Math.floor(gv("age1")) - 1);
-    if (gv(k + "-age") < +ag.min) setV(k + "-age", +ag.min);
-    if (gv(k + "-age") > +ag.max) setV(k + "-age", +ag.max);
-    showNum(k + "-age"); showNum(k + "-amt");
-  });
+  flowsSync();
 }
 
 /* ---------- Chart ---------- */
@@ -1168,7 +1205,7 @@ function drawMini(el, age0, st, ymax, ref) {
 let last = null;
 let flowOpened = false;
 function run() {
-  if (!flowOpened) { flowOpened = true; if ($("in-on").checked || $("out-on").checked) $("flow-d").open = true; }
+  if (!flowOpened) { flowOpened = true; flowsRender(); if (FLOWS.length) $("flow-d").open = true; }
   syncOutputs();
   const p = readParams();
   const r = simulate(p, false);
@@ -1631,12 +1668,13 @@ ranges.forEach(id => $(id).addEventListener("input", () => {
   if (["re", "rb", "rc", "vol", "inf"].includes(id)) matchScen();
   schedule();
 }));
-["idx", "skip", "guard", "dnocap", "in-on", "out-on", "pens-on"].forEach(id => $(id).addEventListener("change", schedule));
+["idx", "skip", "guard", "dnocap", "pens-on"].forEach(id => $(id).addEventListener("change", schedule));
 ["pAge", "pBr"].forEach(id => $(id).addEventListener("input", schedule));
 document.querySelectorAll("[data-pded]").forEach(b => b.addEventListener("click", () => { setPded(+b.dataset.pded); schedule(); }));
 document.querySelectorAll("[data-xg]").forEach(b => b.addEventListener("click", () => { setXg(+b.dataset.xg); schedule(); }));
 $("idx").addEventListener("change", () => setXg(xg)); $("net").addEventListener("input", () => setXg(xg));
-["in-age", "in-amt", "out-age", "out-amt"].forEach(id => $(id).addEventListener("input", schedule));
+$("add-in").addEventListener("click", () => flowAdd("in"));
+$("add-out").addEventListener("click", () => flowAdd("out"));
 document.querySelectorAll("[data-scen]").forEach(b => b.addEventListener("click", () => {
   if (b.dataset.scen === "e") { $("adv-d").open = true; setScen("e"); $("re").focus(); return; }
   setScen(b.dataset.scen); schedule();
@@ -1648,6 +1686,7 @@ document.querySelectorAll("[data-stress]").forEach(b => b.addEventListener("clic
 $("m-real").addEventListener("click", () => { mode = "real"; $("m-real").setAttribute("aria-pressed", "true"); $("m-nom").setAttribute("aria-pressed", "false"); render(); });
 $("m-nom").addEventListener("click", () => { mode = "nom"; $("m-nom").setAttribute("aria-pressed", "true"); $("m-real").setAttribute("aria-pressed", "false"); render(); });
 $("reset").addEventListener("click", () => {
+  FLOWS = []; flowsRender();
   Object.keys(NUMV).forEach(k => delete NUMV[k]); Object.entries(ORIGMAX).forEach(([k, m]) => { $(k).max = m; });
   Object.entries(DEFAULTS).forEach(([k, v]) => { const el = $(k); if (el.type === "checkbox") el.checked = v; else el.value = v; });
   setScen("v"); setModel("r"); setWmode("fix"); setStress("none"); setXg(0); setPded(30); schedule();
@@ -1663,7 +1702,7 @@ function appSave() {
   try {
     const vals = {};
     document.querySelectorAll("input[id]").forEach(el => { if (!/-n$/.test(el.id)) vals[el.id] = el.type === "checkbox" ? el.checked : el.value; });
-    localStorage.setItem(APPKEY, JSON.stringify({ vals, numv: Object.assign({}, NUMV), scen, model, mode, wmode, stress, xg, pded }));
+    localStorage.setItem(APPKEY, JSON.stringify({ vals, numv: Object.assign({}, NUMV), flows: FLOWS.map(f => ({ type: f.type, age: f.age, amt: f.amt })), scen, model, mode, wmode, stress, xg, pded }));
   } catch (e) {}
 }
 function appRestore() {
@@ -1676,6 +1715,9 @@ function appRestore() {
   if (s.stress && (s.stress === "none" || STRESS[s.stress])) setStress(s.stress);
   if ([0, 0.5, 1].includes(s.xg)) setXg(s.xg); else setXg(0);
   if ([20, 30, 40].includes(s.pded)) setPded(s.pded);
+  const okF = f => f && (f.type === "in" || f.type === "out") && isFinite(f.age) && isFinite(f.amt);
+  if (Array.isArray(s.flows)) FLOWS = s.flows.filter(okF).slice(0, 8).map(f => ({ type: f.type, age: +f.age, amt: +f.amt }));
+  else ["in", "out"].forEach(k => { const v = s.vals || {}; if (v[k + "-on"]) FLOWS.push({ type: k, age: +v[k + "-age"] || (k === "in" ? 60 : 65), amt: +v[k + "-amt"] || 0 }); });
   if (s.mode === "real" || s.mode === "nom") { mode = s.mode; $("m-real").setAttribute("aria-pressed", String(mode === "real")); $("m-nom").setAttribute("aria-pressed", String(mode === "nom")); }
   matchScen();
 }
